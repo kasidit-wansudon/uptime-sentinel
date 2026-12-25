@@ -1,0 +1,26 @@
+interval: 60s          # between two checks of a service
+failures: 2            # in a row, until there is an incident
+alert_cooldown: 10m    # between two "down" messages about a service
+
+services:
+  - name: "Example website"
+    url: "https://example.com/"
+    timeout: 10s
+
+  - name: "Example TLS port"
+    type: tcp
+    host: "example.com:443"
+    timeout: 5s
+
+# To get messages, name the chats in each service:
+#
+#   alerts: [slack, dingtalk]
+#
+# and say here how to reach them. ${NAME} is taken from the environment.
+#
+# alerts:
+#   slack:
+#     webhook_url: "${SLACK_WEBHOOK}"
+#   dingtalk:
+#     webhook_url: "${DINGTALK_WEBHOOK}"
+#     secret: "${DINGTALK_SECRET}"
