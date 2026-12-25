@@ -74,8 +74,8 @@ keeps its history as long as it keeps its `name`. Restart the program after a ch
 **Uptime is measured in time, not in checks.** A state lasts from one check to the next.
 If checks are missing for more than two intervals, because this program was stopped or
 the laptop slept, that time is *unknown*: it is hatched on the dashboard and counts
-neither as up nor as down. Percentages are rounded down, so 100 % means that no check
-failed.
+neither as up nor as down. Percentages are rounded down, so 100 % means that no
+downtime is known.
 
 **An incident** begins with the first failed check, as soon as `failures` of them came in
 a row, and ends with the first good one. It stays open across restarts of
@@ -90,6 +90,8 @@ sent from there:
   up to 10 minutes, for about half a day.
 - After a "down" the next one about the same service waits for `alert_cooldown`. If the
   service is back before that, neither "down" nor "up" is sent.
+- Messages about one service keep their order. While an "up" is being repeated, the
+  "down" of the next incident waits behind it.
 
 The incidents page shows whether each message was delivered.
 
@@ -129,15 +131,21 @@ anything about now. The target is shown without user, password and query.
 - One message per incident, one every 3.5 seconds, because DingTalk blocks a robot
   after 20 in a minute. If a hundred services fail together, that takes six minutes.
 - Slack and DingTalk were tested with fakes built after their documentation, not with
-  real accounts.
+  real accounts. The Docker image has not been built yet; its steps are those of the
+  quick start.
+- If the system clock jumps ahead and is set back, the history stands still until the
+  real time has caught up.
 
 ## Development
 
 ```bash
 go test -race ./...
-cd frontend && npm test
-npm run dev              # dashboard with reload, uses the API on port 8080
+cd frontend
+npm test
+npm run dev
 ```
+
+`npm run dev` serves the dashboard with reload and uses the API on port 8080.
 
 The tests cover gaps, restarts in the middle of an incident, a clock that is set back,
 two processes on one database, and alerts whose fate is uncertain.
