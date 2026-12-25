@@ -89,9 +89,9 @@ func (l *Ledger) services(ctx context.Context, now time.Time, where string, args
 		s := &list[i]
 		for _, w := range []struct {
 			into **float64
-			days int
+			days time.Duration
 		}{{&s.Uptime24h, 1}, {&s.Uptime7d, 7}, {&s.Uptime30d, 30}} {
-			if *w.into, err = l.uptime(ctx, s.ID, now.AddDate(0, 0, -w.days), now); err != nil {
+			if *w.into, err = l.uptime(ctx, s.ID, now.Add(-w.days*24*time.Hour), now); err != nil {
 				return nil, err
 			}
 		}
@@ -108,7 +108,7 @@ func (l *Ledger) uptime(ctx context.Context, id int64, from, to time.Time) (*flo
 	if err != nil || known.Int64 == 0 {
 		return nil, err
 	}
-	// Rounded down, so 100 means that there was no failure.
+	// Rounded down, so 100 means that no downtime is known.
 	p := math.Floor(float64(up.Int64)*1e5/float64(known.Int64)) / 1e3
 	return &p, nil
 }

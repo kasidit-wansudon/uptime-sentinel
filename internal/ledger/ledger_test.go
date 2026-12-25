@@ -388,3 +388,27 @@ func TestPages(t *testing.T) {
 		t.Errorf("%+v\n%+v", first, rest)
 	}
 }
+
+// The chat is away while a service recovers and breaks again. What it reads
+// later must end with the truth, not with "up again".
+func TestMessagesAboutAServiceKeepTheirOrder(t *testing.T) {
+	b := open(t)
+	b.api.Cooldown = 0
+	fail := func(want string) {
+		t.Helper()
+		a, err := b.Claim(t.Context(), "slack", b.now)
+		b.must(err)
+		if a == nil || a.Kind != want {
+			t.Fatalf("claimed %+v, want %s", a, want)
+		}
+		b.must(b.Settle(t.Context(), a.ID, b.now, errors.New("unreachable")))
+	}
+	b.checks("xx")
+	b.expect("alerts", b.deliver(), "down@2 ")
+	b.checks(".")
+	for range 6 {
+		fail("up")
+		b.checks("xxxxxx")
+	}
+	b.expect("nothing overtakes", b.deliver(), "up@39 down@39 ")
+}

@@ -22,6 +22,9 @@ type Alert struct {
 // Claim returns the oldest alert that is due for a channel, or nil. The attempt
 // is counted and the next one scheduled before anything is sent. If the process
 // dies in the middle, the message is repeated later: twice is better than never.
+//
+// An alert waits for the older ones about the same service. Otherwise an "up"
+// that is being repeated could arrive after the "down" of the next incident.
 func (l *Ledger) Claim(ctx context.Context, channel string, now time.Time) (*Alert, error) {
 	var a Alert
 	err := l.write(ctx, func(tx *sql.Tx) error {
@@ -29,7 +32,10 @@ func (l *Ledger) Claim(ctx context.Context, channel string, now time.Time) (*Ale
 		var resolved sql.NullInt64
 		err := tx.QueryRow(`SELECT a.id, a.kind, s.name, s.target, i.cause, i.started_at, i.resolved_at, a.attempts + 1
 			FROM alerts a JOIN incidents i ON i.id = a.incident_id JOIN services s ON s.id = i.service_id
-			WHERE a.channel = ? AND a.sent_at IS NULL AND a.due_at <= ? ORDER BY a.due_at, a.id LIMIT 1`, channel, now.UnixMilli()).
+			WHERE a.channel = ? AND a.sent_at IS NULL AND a.due_at <= ?
+			AND NOT EXISTS (SELECT 1 FROM alerts b JOIN incidents j ON j.id = b.incident_id
+				WHERE j.service_id = i.service_id AND b.channel = a.channel AND b.id < a.id AND b.sent_at IS NULL AND b.due_at IS NOT NULL)
+			ORDER BY a.due_at, a.id LIMIT 1`, channel, now.UnixMilli()).
 			Scan(&a.ID, &a.Kind, &a.Service, &a.Target, &a.Cause, &started, &resolved, &a.Attempts)
 		if err != nil {
 			return err
