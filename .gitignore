@@ -1,7 +1,12 @@
-*.env
+/sentinel
+/config.yaml
+*.db
+*.db-shm
+*.db-wal
 .env*
-*.tfstate
-*.tfstate.backup
-.terraform/
-__pycache__/
 *.log
+node_modules/
+/frontend/dist/*
+!/frontend/dist/.gitkeep
+!go.sum
+!package-lock.json
