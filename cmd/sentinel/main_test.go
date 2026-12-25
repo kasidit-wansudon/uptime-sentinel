@@ -110,7 +110,7 @@ func TestOutageAcrossARestart(t *testing.T) {
 	err := os.WriteFile(config, fmt.Appendf(nil, `
 interval: 1s
 services:
-  - {name: Shop, url: "%s/?key=hunter2", alerts: [slack]}
+  - {name: Shop, url: "%s/?key=hunter2", timeout: 500ms, alerts: [slack]}
 alerts: {slack: {webhook_url: "%s"}}
 `, shop.URL, chat.URL), 0o600)
 	if err != nil {
