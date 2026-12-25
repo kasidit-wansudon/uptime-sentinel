@@ -412,3 +412,82 @@ func TestMessagesAboutAServiceKeepTheirOrder(t *testing.T) {
 	}
 	b.expect("nothing overtakes", b.deliver(), "up@39 down@39 ")
 }
+
+// Order and cooldown are kept per service and chat. A chat that is away holds up
+// neither the other chat nor the messages about other services.
+func TestServicesAndChatsDoNotWaitForEachOther(t *testing.T) {
+	b := open(t)
+	shop := &Service{Name: "shop", Target: "x", MaxGap: time.Hour, Failures: 1, Channels: []string{"slack", "dingtalk"}, Cooldown: time.Hour}
+	b.api.Channels = shop.Channels
+	b.must(b.Sync(t.Context(), []*Service{b.api, shop}))
+	claim := func(channel, want string, failure error) {
+		t.Helper()
+		a, err := b.Claim(t.Context(), channel, b.now)
+		b.must(err)
+		got := "nothing"
+		if a != nil {
+			got = a.Service + " " + a.Kind
+			b.must(b.Settle(t.Context(), a.ID, b.now, failure))
+		}
+		b.expect(channel, got, want)
+	}
+	away := errors.New("unreachable")
+	b.checks("xx")
+	claim("slack", "api down", nil)
+	claim("dingtalk", "api down", away)
+	_, err := b.Record(t.Context(), shop, Check{At: b.now, Status: "down"})
+	b.must(err)
+	b.checks(".")
+	claim("dingtalk", "shop down", away)
+	claim("dingtalk", "api up", away)
+	claim("dingtalk", "nothing", nil)
+	claim("slack", "shop down", nil)
+	claim("slack", "api up", nil)
+	claim("slack", "nothing", nil)
+
+	// DingTalk is back. It never got a "down" about the shop, so it has no cooldown.
+	for _, status := range []string{"up", "down"} {
+		b.now = b.now.Add(time.Minute)
+		_, err := b.Record(t.Context(), shop, Check{At: b.now, Status: status})
+		b.must(err)
+		if status == "up" {
+			claim("slack", "shop up", nil)
+			claim("dingtalk", "api up", nil)
+			claim("dingtalk", "shop up", nil)
+		}
+	}
+	claim("dingtalk", "shop down", nil)
+	claim("slack", "nothing", nil)
+}
+
+// SQLite refuses a transaction that reads first and writes after another one
+// has written. Every write here must take the lock at its beginning.
+func TestManyWritersAtOnce(t *testing.T) {
+	b := open(t)
+	other, err := Open(b.path)
+	b.must(err)
+	defer other.Close()
+	var services []*Service
+	for i := range 8 {
+		services = append(services, &Service{Name: fmt.Sprint(i), MaxGap: time.Hour, Failures: 1, Channels: []string{"slack"}})
+	}
+	b.must(b.Sync(t.Context(), services))
+	var wg sync.WaitGroup
+	for i, s := range services {
+		wg.Go(func() {
+			for n := range 40 {
+				status := []string{"up", "down"}[n%2]
+				if _, err := []*Ledger{b.Ledger, other}[i%2].Record(t.Context(), s, Check{At: t0.Add(time.Duration(n) * time.Second), Status: status}); err != nil {
+					t.Error(err)
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+	list, err := b.Incidents(t.Context(), b.now, 0, 1000)
+	b.must(err)
+	if len(list) != 8*20 {
+		t.Errorf("%d incidents, want 160", len(list))
+	}
+}

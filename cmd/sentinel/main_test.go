@@ -168,7 +168,7 @@ alerts: {slack: {webhook_url: "%s"}}
 	for path, want := range map[string]int{
 		"/": 200, "/api/services": 200, "/api/incidents?limit=1&before=5": 200,
 		"/api/services/2": 404, "/api/services/x": 404, "/api/services/9/history": 404, "/api/incidents/7": 404, "/api/nothing": 404, "/nothing": 404,
-		"/api/services/1/history?range=1y": 400, "/api/incidents?limit=0": 400, "/api/incidents?before=x": 400,
+		"/api/services/1/history?range=1y": 400, "/api/incidents?limit=0": 400, "/api/incidents?limit=201": 400, "/api/incidents?before=x": 400,
 	} {
 		if got, _ := p.get(path); got != want {
 			t.Errorf("%s: %d, want %d", path, got, want)

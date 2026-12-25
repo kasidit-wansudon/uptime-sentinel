@@ -102,7 +102,7 @@ The incidents page shows whether each message was delivered.
 | GET | `/api/services` | All services with status and uptime |
 | GET | `/api/services/{id}` | One of them |
 | GET | `/api/services/{id}/history?range=24h` | Latency in up to 144 steps, and the timeline; `24h`, `7d` or `30d` |
-| GET | `/api/incidents?limit=50&before=ID` | Newest first |
+| GET | `/api/incidents?limit=50&before=ID` | Newest first, at most 200 at once |
 | GET | `/api/incidents/{id}` | With its alerts |
 | GET | `/api/stats/overview` | Counts |
 | GET | `/api/events` | Server-sent events: `service`, after every check |

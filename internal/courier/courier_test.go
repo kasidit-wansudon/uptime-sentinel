@@ -3,6 +3,7 @@ package courier
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/kasidit-wansudon/uptime-sentinel/internal/ledger"
@@ -106,4 +108,33 @@ func TestDeliveredWhileStopping(t *testing.T) {
 	if tried, err := one(t.Context(), book, "chat", func(context.Context, string) error { return errors.New("again") }); tried || err != nil {
 		t.Error("sent again", err)
 	}
+}
+
+func TestPace(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		book, err := ledger.Open(filepath.Join(t.TempDir(), "x.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer book.Close()
+		var services []*ledger.Service
+		for i := range 30 {
+			services = append(services, &ledger.Service{Name: fmt.Sprint(i), Failures: 1, Channels: []string{"chat"}, MaxGap: time.Hour})
+		}
+		if err := book.Sync(t.Context(), services); err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range services {
+			if _, err := book.Record(t.Context(), s, ledger.Check{At: time.Now(), Status: "down"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ctx, stop := context.WithTimeout(t.Context(), time.Minute)
+		defer stop()
+		n := 0
+		Deliver(ctx, book, "chat", func(context.Context, string) error { n++; return nil }, nil, slog.New(slog.DiscardHandler))
+		if n < 15 || n > 20 {
+			t.Errorf("%d messages in the first minute", n)
+		}
+	})
 }

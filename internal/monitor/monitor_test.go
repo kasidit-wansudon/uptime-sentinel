@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -127,4 +128,35 @@ func TestRedirectDoesNotPassOnTheURL(t *testing.T) {
 	if c := Check(t.Context(), s); c.Status != "down" || !strings.Contains(c.Error, "redirects") {
 		t.Errorf("%+v", c)
 	}
+}
+
+func TestEveryCheckOpensAConnection(t *testing.T) {
+	var opened atomic.Int32
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	srv.Config.ConnState = func(_ net.Conn, s http.ConnState) {
+		if s == http.StateNew {
+			opened.Add(1)
+		}
+	}
+	srv.Start()
+	defer srv.Close()
+	for range 3 {
+		Check(t.Context(), settings.Service{URL: srv.URL, ExpectStatus: 200, Timeout: time.Second})
+	}
+	if opened.Load() != 3 {
+		t.Errorf("%d connections for 3 checks", opened.Load())
+	}
+}
+
+func TestStoppingIsNotAnOutage(t *testing.T) {
+	asked := make(chan struct{}, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		asked <- struct{}{}
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	go func() { <-asked; cancel() }()
+	Watch(ctx, []settings.Service{{URL: srv.URL, ExpectStatus: 200, Interval: time.Minute, Timeout: time.Minute}}, 1,
+		func(_ int, c ledger.Check) { t.Errorf("recorded %+v", c) })
 }
