@@ -1,0 +1,7 @@
+.git
+docs
+config.yaml
+*.db*
+.env*
+frontend/node_modules
+frontend/dist

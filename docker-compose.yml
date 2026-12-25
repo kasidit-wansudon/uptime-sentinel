@@ -1,0 +1,16 @@
+services:
+  sentinel:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080" # no login: put a proxy that has one in front
+    volumes:
+      - ./config.yaml:/etc/sentinel/config.yaml:ro
+      - data:/data
+    environment: # passed on if they are set here or in .env
+      - SLACK_WEBHOOK
+      - DINGTALK_WEBHOOK
+      - DINGTALK_SECRET
+
+volumes:
+  data:
