@@ -87,14 +87,21 @@ func askTCP(ctx context.Context, s settings.Service) (int, error) {
 var transport = func() *http.Transport {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	t.DisableKeepAlives = true
+	t.TLSHandshakeTimeout = 0 // the timeout of the service counts
 	return t
 }()
 
 func askHTTP(ctx context.Context, s settings.Service) (int, error) {
-	client := http.Client{Transport: transport}
-	if s.ExpectStatus/100 == 3 {
-		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	}
+	client := http.Client{Transport: transport, CheckRedirect: func(r *http.Request, via []*http.Request) error {
+		if s.ExpectStatus/100 == 3 {
+			return http.ErrUseLastResponse
+		}
+		if len(via) == 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		r.Header.Del("Referer") // it has the query of our URL
+		return nil
+	}}
 	req, err := http.NewRequestWithContext(ctx, s.Method, s.URL, nil)
 	if err != nil {
 		return 0, err

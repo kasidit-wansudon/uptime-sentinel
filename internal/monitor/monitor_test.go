@@ -101,3 +101,30 @@ func TestWatch(t *testing.T) {
 		t.Errorf("good service: only %d checks", n)
 	}
 }
+
+// The query of a url may hold a token. The checked server decides where a
+// redirect goes, and the next one must not read it in the Referer.
+func TestRedirectDoesNotPassOnTheURL(t *testing.T) {
+	seen := make(chan string, 1)
+	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { seen <- r.Referer() }))
+	defer other.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/loop" {
+			http.Redirect(w, r, "/loop", http.StatusFound)
+			return
+		}
+		http.Redirect(w, r, other.URL, http.StatusFound)
+	}))
+	defer srv.Close()
+	s := settings.Service{URL: srv.URL + "/?token=hunter2", ExpectStatus: 200, Timeout: 2 * time.Second}
+	if c := Check(t.Context(), s); c.Status != "up" {
+		t.Fatalf("%+v", c)
+	}
+	if got := <-seen; got != "" {
+		t.Errorf("Referer %q", got)
+	}
+	s.URL = srv.URL + "/loop"
+	if c := Check(t.Context(), s); c.Status != "down" || !strings.Contains(c.Error, "redirects") {
+		t.Errorf("%+v", c)
+	}
+}

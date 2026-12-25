@@ -129,6 +129,10 @@ func DingTalk(address, secret string) Send {
 	}
 }
 
+// Webhooks do not redirect. Whatever answers there, for example a login page
+// with the status 200, has not delivered the message.
+var client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
 func post(ctx context.Context, address string, message any) ([]byte, error) {
 	body, err := json.Marshal(message)
 	if err != nil {
@@ -139,7 +143,7 @@ func post(ctx context.Context, address string, message any) ([]byte, error) {
 		return nil, errors.New("the webhook address is not valid")
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		if ue, ok := errors.AsType[*url.Error](err); ok {
 			err = ue.Err // without the address, which is a secret

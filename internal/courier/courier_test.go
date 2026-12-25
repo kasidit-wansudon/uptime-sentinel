@@ -67,6 +67,13 @@ func TestWebhooks(t *testing.T) {
 			t.Error(query)
 		}
 	}
+	// A proxy that sends everybody to its login page has not delivered anything.
+	status, answer = 200, `{"errcode":0}`
+	redirect := httptest.NewServer(http.RedirectHandler(srv.URL, http.StatusFound))
+	defer redirect.Close()
+	if err := Slack(redirect.URL)(t.Context(), "x"); err == nil {
+		t.Error("a redirect was taken for a success")
+	}
 	srv.Close()
 	for name, send := range m {
 		if err := send(t.Context(), "x"); err == nil || strings.Contains(err.Error(), "abc") {
