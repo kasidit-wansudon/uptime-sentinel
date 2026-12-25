@@ -1,0 +1,28 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#edf1f7, #0f1624);
+  --ink: light-dark(#17233b, #e4eaf5);
+  --dim: light-dark(#56637c, #93a1bb);
+  --rule: light-dark(#ccd5e3, #26324a);
+  --hover: light-dark(#e2e8f2, #162036);
+  --line: light-dark(#5b7ba6, #7f9fca);
+  --up: light-dark(#3b76b8, #4f8bd0);
+  --down: light-dark(#e2571e, #f0703c);
+  --down-text: light-dark(#b33a08, #ff9a6e);
+  --gap: light-dark(#a3b0c5, #46546f);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 1rem/1.5 'Avenir Next', 'Segoe UI Variable Text', 'Segoe UI', 'Noto Sans', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#app { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+header { display: flex; justify-content: space-between; margin-bottom: 3rem; }
+.brand { color: var(--dim); }
+nav { display: flex; gap: 1.5rem; }
+nav a { color: var(--dim); text-decoration: none; border-bottom: 2px solid transparent; }
+nav a.router-link-exact-active { color: var(--ink); border-color: var(--ink); }
+:focus-visible { outline: 2px solid var(--up); outline-offset: 3px; }
